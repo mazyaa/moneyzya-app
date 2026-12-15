@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import QueryProvider from "@/providers/query-client";
 import { Toaster } from "@/components/ui/sonner";
+import ChatbotDrawer from "./dashboard/_components/chatbot-drawer";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-sans" });
 
@@ -41,6 +42,7 @@ export default function RootLayout({
           <TooltipProvider>
             <Toaster />
             {children}
+            <ChatbotDrawer />
             </TooltipProvider>
         </QueryProvider>
       </body>
