@@ -7,10 +7,10 @@ const ai = new GoogleGenAI({
   apiKey:ENVIRONMENT.googleGenAiApiKey
 });
 
-export async function handleChat() {
+export async function handleChat(message: string) {
     const response = await ai.models.generateContent({
         model: 'gemini-3-flash-preview',
-        contents: 'kasih gua code typescript untuk membuat fungsi untuk menghitung luas lingkaran dengan jari-jari 7 cm',
+        contents: message,
         config: {},
     });
 

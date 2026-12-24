@@ -13,11 +13,14 @@ import {
 } from "@/components/ui/drawer";
 import { handleChat } from "@/features/ai/chat";
 import { cn } from "cn";
-import { BotIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { BotIcon, EllipsisIcon, XIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { ChatbotTextarea } from "./chatbot-textarea";
+import { useMutation } from "@tanstack/react-query";
+import Markdown from "react-markdown";
 
 export default function ChatbotDrawer() {
+  const chatRef = useRef<HTMLDivElement>(null);
   const [conversation, setConversation] = useState<
     {
       role: string;
@@ -25,24 +28,44 @@ export default function ChatbotDrawer() {
         text: string;
       }[];
     }[]
-  >([
-    {
+  >([]);
+
+  const { mutate: handleChatmutate, isPending } = useMutation({
+    mutationFn: handleChat,
+    onSuccess: (response) => {
+      const botMessage = {
+        role: "model",
+        parts: [{ text: response || "No response from the AI assistant." }],
+      };
+      setConversation((prevConversation) => [...prevConversation, botMessage]);
+    },
+    onError: (error) => {
+      const botMessage = {
+        role: "model",
+        parts: [{ text: "Error: " + error.message }],
+      };
+      setConversation((prevConversation) => [...prevConversation, botMessage]);
+    },
+  });
+
+  function sendMessage(message: string) {
+    const newMessage = {
       role: "user",
-      parts: [
-        {
-          text: "Hello, Moneyzya App!",
-        },
-      ],
-    },
-    {
-      role: "model",
-      parts: [
-        {
-          text: "Hello! How can I assist you with your financial needs today?",
-        },
-      ],
-    },
-  ]);
+      parts: [{ text: message }],
+    };
+    setConversation((prevConversation) => [...prevConversation, newMessage]);
+    handleChatmutate(message);
+  }
+
+  useEffect(() => {
+    if (chatRef.current) {
+      chatRef.current?.scrollTo({
+        top: chatRef.current.scrollHeight,
+        behavior: "smooth",
+      });
+    }
+  }, [conversation]);
+
   return (
     <Drawer direction="right" modal={false}>
       <DrawerTrigger className="fixed bottom-4 right-4" asChild>
@@ -50,10 +73,6 @@ export default function ChatbotDrawer() {
           className="rounded-full siz-14"
           size="icon-lg"
           variant="outline"
-          // onClick={async () => {
-          //     const result = await handleChat();
-          //     console.log(result);
-          // }}
         >
           <BotIcon className="size-6" />
         </Button>
@@ -79,7 +98,10 @@ export default function ChatbotDrawer() {
 
         <div className="no-scrollbar overflow-y-auto px-4 h-full">
           {conversation.length > 0 ? (
-            <div className="flex flex-col h-full overflow-x-hidden no-scrollbar overflow-y-auto gap-8">
+            <div
+              ref={chatRef}
+              className="flex flex-col h-full overflow-x-hidden no-scrollbar overflow-y-auto gap-6"
+            >
               {conversation.map((message, index) => (
                 <div
                   key={`conversation-${index}`}
@@ -90,7 +112,7 @@ export default function ChatbotDrawer() {
                 >
                   <div
                     className={cn("flex flex-col w-full", {
-                      "bg-primary/20 text-primary px-5 py-2 rounded-3xl rounded-br-md w-fit max-w-3/4":
+                      "bg-primary/20 text-main px-5 py-2 rounded-3xl rounded-br-md w-fit max-w-3/4":
                         message.role === "user",
                     })}
                   >
@@ -100,21 +122,32 @@ export default function ChatbotDrawer() {
                         AI Assistant
                       </div>
                     )}
-                    {message.parts[0].text}
+                    {message.role === "model" ? (
+                      <div className="response-ai">
+                        <Markdown>{message.parts[0].text}</Markdown>
+                      </div>
+                    ) : (
+                      message.parts[0].text
+                    )}
                   </div>
                 </div>
               ))}
+              {isPending && (
+                <div className="flex items-center aniamte-pulse">
+                  <EllipsisIcon className="size-8 text-primary/50"/>
+                </div>
+              )}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center">
-              <h2 className="text-3xl font-bold text-primary">Helo There</h2>
+            <div className="flex flex-col h-full items-center justify-center">
+              <h2 className="text-3xl font-bold text-main">Helo There</h2>
               <h4 className="text-xl">What Can I Help You?</h4>
             </div>
           )}
         </div>
 
         <DrawerFooter>
-          <ChatbotTextarea />
+          <ChatbotTextarea sendMessage={sendMessage} />
         </DrawerFooter>
       </DrawerContent>
     </Drawer>
