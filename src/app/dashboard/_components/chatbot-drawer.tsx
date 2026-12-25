@@ -11,13 +11,18 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
-import { handleChat } from "@/features/ai/chat";
+import { handleChat, handleChatWithThinking } from "@/features/ai/chat";
 import { cn } from "cn";
-import { BotIcon, EllipsisIcon, XIcon } from "lucide-react";
+import { BotIcon, ChevronDownIcon, EllipsisIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ChatbotTextarea } from "./chatbot-textarea";
 import { useMutation } from "@tanstack/react-query";
 import Markdown from "react-markdown";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 export default function ChatbotDrawer() {
   const chatRef = useRef<HTMLDivElement>(null);
@@ -26,6 +31,7 @@ export default function ChatbotDrawer() {
       role: string;
       parts: {
         text: string;
+        thought?: boolean;
       }[];
     }[]
   >([]);
@@ -48,13 +54,40 @@ export default function ChatbotDrawer() {
     },
   });
 
+  const {
+    mutate: handleChatWithThinkingMutate,
+    isPending: isPendingChatWithThinking,
+  } = useMutation({
+    mutationFn: handleChatWithThinking,
+    onSuccess: (response) => {
+      const botMessage = {
+        role: "model",
+        parts: [
+          {
+            thought: true,
+            text: response?.thought || "No response from the AI assistant.",
+          },
+          { text: response?.answer || "No response from the AI assistant." },
+        ],
+      };
+      setConversation((prevConversation) => [...prevConversation, botMessage]);
+    },
+    onError: (error) => {
+      const botMessage = {
+        role: "model",
+        parts: [{ text: "Error: " + error.message }],
+      };
+      setConversation((prevConversation) => [...prevConversation, botMessage]);
+    },
+  });
+
   function sendMessage(message: string) {
     const newMessage = {
       role: "user",
       parts: [{ text: message }],
     };
     setConversation((prevConversation) => [...prevConversation, newMessage]);
-    handleChatmutate(message);
+    handleChatWithThinkingMutate(message);
   }
 
   useEffect(() => {
@@ -124,7 +157,27 @@ export default function ChatbotDrawer() {
                     )}
                     {message.role === "model" ? (
                       <div className="response-ai">
-                        <Markdown>{message.parts[0].text}</Markdown>
+                        {message.parts.map((part, indexPart) => (
+                          <div key={`key-response-ai-${index}-${indexPart}`}>
+                            {part.thought ? (
+                              <Collapsible>
+                                <CollapsibleTrigger asChild>
+                                  <Button variant="ghost">
+                                    Tampilkan Alur Berpikir
+                                    <ChevronDownIcon />
+                                  </Button>
+                                </CollapsibleTrigger>
+                                <CollapsibleContent>
+                                  <div className="border-l pl-2 ml-4">
+                                    <Markdown>{part.text}</Markdown>
+                                  </div>
+                                </CollapsibleContent>
+                              </Collapsible>
+                            ) : (
+                              <Markdown>{part.text}</Markdown>
+                            )}
+                          </div>
+                        ))}
                       </div>
                     ) : (
                       message.parts[0].text
@@ -132,9 +185,9 @@ export default function ChatbotDrawer() {
                   </div>
                 </div>
               ))}
-              {isPending && (
+              {isPendingChatWithThinking && (
                 <div className="flex items-center aniamte-pulse">
-                  <EllipsisIcon className="size-8 text-primary/50"/>
+                  <EllipsisIcon className="size-8 text-primary/50" />
                 </div>
               )}
             </div>
